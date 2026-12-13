@@ -1,0 +1,1119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nexo Bot Control</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: dark;
+      --accent: #00d4ff;
+      --bg: #070b13;
+      --panel: rgba(15, 23, 38, .88);
+      --line: rgba(0, 212, 255, .24);
+      --muted: #91a1b7;
+      --green: #28db9a;
+      --red: #ff657c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: #eef5ff;
+      background: radial-gradient(ellipse at 10% 0%, #142238 0, transparent 48%), var(--bg);
+      font: 14px Poppins, sans-serif;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* ——— Live animated background ——— */
+    #bg-canvas {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100vw; height: 100vh;
+      z-index: -2;
+      pointer-events: none;
+      opacity: .55;
+    }
+    body::before, body::after {
+      content: "";
+      position: fixed;
+      z-index: -1;
+      width: 48vw;
+      height: 48vw;
+      max-width: 700px;
+      max-height: 700px;
+      border-radius: 50%;
+      filter: blur(80px);
+      opacity: .18;
+      pointer-events: none;
+      animation: panel-aurora 14s ease-in-out infinite alternate;
+    }
+    body::before { top: -18vw; left: -12vw; background: var(--accent); }
+    body::after { right: -16vw; bottom: -20vw; background: #7868ff; animation-delay: -7s; }
+    @keyframes panel-aurora {
+      0% { transform: translate3d(-3%, -2%, 0) scale(.92); }
+      100% { transform: translate3d(8%, 7%, 0) scale(1.12); }
+    }
+
+    button, input, select, textarea { font: inherit; }
+    button { cursor: pointer; }
+    .shell { max-width: 1280px; margin: auto; padding: 28px 22px 60px; position: relative; z-index: 1; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 18px; margin-bottom: 24px; }
+    h1, h2, h3, .brand { font-family: Orbitron, sans-serif; }
+    h1 { font-size: clamp(20px, 3vw, 29px); margin: 3px 0; }
+    .brand { color: var(--accent); letter-spacing: 2px; font-size: 11px; }
+    .muted, .hint { color: var(--muted); font-size: 12px; }
+    .actions { display: flex; align-items: center; gap: 9px; }
+    .themes { display: flex; gap: 7px; }
+    .theme { width: 22px; height: 22px; border: 0; border-radius: 50%; transition: transform .2s; }
+    .theme:hover { transform: scale(1.15); }
+    .theme[data-color="#00d4ff"] { background: #00d4ff; }
+    .theme[data-color="#25d366"] { background: #25d366; }
+    .theme[data-color="#ff5e78"] { background: #ff5e78; }
+    .theme[data-color="#aaa"] { background: #aaa; }
+    .button { border: 1px solid var(--line); background: rgba(0, 212, 255, .08); color: #e8faff; border-radius: 9px; padding: 9px 13px; transition: .2s; }
+    .button:hover { border-color: var(--accent); background: rgba(0, 212, 255, .16); }
+    .button.primary { background: var(--accent); color: #06121a; font-weight: 700; }
+    .grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 16px; }
+    .card { grid-column: span 12; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px; box-shadow: 0 12px 40px rgba(0, 0, 0, .22); backdrop-filter: blur(6px); }
+    .card.half { grid-column: span 6; }
+    .card h2 { font-size: 15px; color: var(--accent); margin: 0 0 15px; }
+    .status { display: inline-flex; align-items: center; gap: 9px; border: 1px solid var(--line); padding: 8px 13px; border-radius: 30px; color: var(--muted); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
+    .status.connected { color: var(--green); border-color: var(--green); }
+    .status.connected .dot { background: var(--green); box-shadow: 0 0 12px var(--green); }
+    .status.qr { color: #ffcf65; border-color: #ffcf65; }
+    .settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+    label { display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: 12px; }
+    input, select, textarea { width: 100%; color: #f2f7ff; background: rgba(2, 8, 17, .72); border: 1px solid rgba(145, 161, 183, .28); border-radius: 8px; padding: 10px 11px; outline: none; }
+    textarea { min-height: 76px; resize: vertical; }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+    .field-wide { grid-column: 1 / -1; }
+
+    /* ——— Clickable circular avatar for menu image ——— */
+    .menu-image-picker {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+    .avatar-upload {
+      position: relative;
+      width: 112px;
+      height: 112px;
+      flex: 0 0 112px;
+      border: 2px solid var(--line);
+      border-radius: 50%;
+      overflow: hidden;
+      cursor: pointer;
+      background: rgba(2, 8, 17, .72);
+      transition: border-color .25s, box-shadow .25s, transform .2s;
+    }
+    .avatar-upload:hover {
+      border-color: var(--accent);
+      box-shadow: 0 0 25px rgba(0, 212, 255, .35);
+      transform: scale(1.03);
+    }
+    .avatar-upload input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+      padding: 0;
+      border: 0;
+    }
+    .avatar-upload img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      pointer-events: none;
+    }
+    .avatar-upload .avatar-placeholder {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 10px;
+      text-align: center;
+      line-height: 1.3;
+      gap: 4px;
+      pointer-events: none;
+    }
+    .avatar-upload .avatar-placeholder svg {
+      width: 28px;
+      height: 28px;
+      opacity: .7;
+    }
+    .avatar-upload .avatar-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, .45);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: .5px;
+      opacity: 0;
+      transition: opacity .2s;
+      pointer-events: none;
+      text-transform: uppercase;
+    }
+    .avatar-upload:hover .avatar-overlay {
+      opacity: 1;
+    }
+    .menu-image-controls {
+      display: grid;
+      gap: 8px;
+      flex: 1;
+      min-width: 180px;
+    }
+    .menu-image-controls .button-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* ——— Enhanced click ripple ——— */
+    .click-ripple {
+      position: fixed;
+      z-index: 9999;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      animation: click-ripple .75s cubic-bezier(.22, .61, .36, 1) forwards;
+    }
+    @keyframes click-ripple {
+      0% { width: 12px; height: 12px; opacity: 1; border-width: 3px; }
+      100% { width: 90px; height: 90px; opacity: 0; border-width: 1px; }
+    }
+
+    .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 15px 0 10px; }
+    .features, .plugin-list, .commands { display: grid; grid-template-columns: repeat(auto-fit, minmax(235px, 1fr)); gap: 9px; }
+    .toggle-card { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px; border: 1px solid rgba(145, 161, 183, .18); background: rgba(5, 12, 23, .6); border-radius: 10px; }
+    .toggle-card strong { display: block; font-size: 12px; color: #e8f0fa; }
+    .toggle-card small { display: block; color: var(--muted); font-size: 10px; margin-top: 3px; }
+    .switch { appearance: none; flex: 0 0 40px; width: 40px; height: 22px; padding: 2px; border-radius: 20px; border: 1px solid #536278; background: #263246; cursor: pointer; transition: .2s; }
+    .switch::before { content: ""; display: block; height: 16px; width: 16px; border-radius: 50%; background: #b7c1d0; transition: .2s; }
+    .switch:checked { border-color: var(--accent); background: rgba(0, 212, 255, .4); }
+    .switch:checked::before { transform: translateX(18px); background: #fff; }
+    .category { margin: 16px 0 8px; color: var(--accent); font: 12px Orbitron, sans-serif; text-transform: uppercase; }
+    .notice { position: fixed; right: 18px; bottom: 18px; max-width: min(390px, calc(100vw - 36px)); padding: 12px 16px; border-radius: 10px; background: #132238; border: 1px solid var(--line); opacity: 0; transform: translateY(10px); transition: .2s; pointer-events: none; z-index: 9999; }
+    .notice.show { opacity: 1; transform: translateY(0); }
+    .notice.error { border-color: var(--red); }
+    .loading { color: var(--muted); padding: 15px 0; }
+    @media (max-width: 760px) {
+      .shell { padding: 18px 12px 42px; }
+      header { align-items: flex-start; flex-direction: column; }
+      .actions { width: 100%; justify-content: space-between; }
+      .card.half { grid-column: span 12; }
+      .settings-grid { grid-template-columns: 1fr; }
+      .field-wide { grid-column: auto; }
+      .menu-image-picker { flex-direction: column; align-items: flex-start; }
+      .reply-row { grid-template-columns: 1fr; }
+      .toolbar { align-items: flex-start; flex-direction: column; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        transition-duration: .01ms !important;
+      }
+      #bg-canvas { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="bg-canvas"></canvas>
+  <main class="shell">
+    <header>
+      <div>
+        <div class="brand">NEXO MD · CONTROL CENTER</div>
+        <h1>Bot settings</h1>
+        <div class="muted">Customize bot identity, plugins, commands, and automation.</div>
+      </div>
+      <div class="actions">
+        <div class="themes" aria-label="Panel theme">
+          <button class="theme" data-color="#00d4ff" aria-label="Cyan theme"></button>
+          <button class="theme" data-color="#25d366" aria-label="Green theme"></button>
+          <button class="theme" data-color="#ff5e78" aria-label="Red theme"></button>
+          <button class="theme" data-color="#aaa" aria-label="Silver theme"></button>
+        </div>
+        <button class="button" id="logout">Log out</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <h2>Connection</h2>
+        <div class="status" id="connection"><span class="dot"></span><span>Checking WhatsApp...</span></div>
+        <p class="hint">To link or reconnect WhatsApp, return to the connection page.</p>
+        <a href="/" class="button">Connection page</a>
+      </section>
+
+      <section class="card half">
+        <h2>Bot profile</h2>
+        <form id="config-form" class="settings-grid">
+          <label>Bot name<input name="botName" maxlength="60" required></label>
+          <label>Owner phone number<input name="ownerNumber" inputmode="numeric" maxlength="15" required></label>
+          <label>Command prefix<input name="prefix" maxlength="3" required></label>
+          <label>Mode<select name="mode"><option value="private">Private</option><option value="public">Public</option></select></label>
+          <label>Plan / label<input name="plan" maxlength="80"></label>
+          <label>Footer text<input name="footer" maxlength="160"></label>
+          <label class="field-wide">Song details template<textarea name="songTemplate" maxlength="1200"></textarea><span class="hint">Placeholders: {title}, {artist}, {duration}, {views}, {url}</span></label>
+          <label class="field-wide">Menu image URL<input name="menuImage" type="text" maxlength="500"></label>
+
+          <!-- ——— Clickable circular avatar for image upload ——— -->
+          <div class="field-wide menu-image-picker">
+            <label class="avatar-upload" for="menu-image-file" title="Click to choose an image">
+              <div id="avatar-placeholder" class="avatar-placeholder">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                  <circle cx="8.5" cy="8.5" r="1.5" fill="currentColor" stroke="none"/>
+                  <polyline points="21 15 16 10 5 21"/>
+                </svg>
+                <span>Click to<br>upload</span>
+              </div>
+              <img id="menu-image-preview" alt="" style="display:none;">
+              <div class="avatar-overlay">Change</div>
+              <input id="menu-image-file" type="file" accept="image/png,image/jpeg,image/webp">
+            </label>
+            <div class="menu-image-controls">
+              <div class="hint">PNG, JPEG, or WebP · up to 4 MB. Click the circle to upload or replace the menu image.</div>
+              <div class="button-row">
+                <button class="button" type="button" id="clear-menu-image">Remove image</button>
+              </div>
+            </div>
+          </div>
+
+          <label class="field-wide">Menu footer text<textarea name="footerTag" maxlength="500"></textarea></label>
+          <div class="field-wide"><button class="button primary" type="submit">Save bot profile</button></div>
+        </form>
+      </section>
+
+      <section class="card half">
+        <h2>Automation and privacy</h2>
+        <p class="hint">These switches control runtime behavior; some need WhatsApp group-admin permissions.</p>
+        <p class="hint">Deleted-message recovery and view-once copying are unavailable to respect message privacy.</p>
+        <div id="features" class="features"><div class="loading">Loading features...</div></div>
+      </section>
+
+      <section class="card">
+        <div class="toolbar">
+          <div>
+            <h2 style="margin-bottom:4px">Plugins and commands</h2>
+            <div class="hint">Disable an entire plugin or individual commands. Changes are saved immediately.</div>
+          </div>
+          <input id="filter" type="search" placeholder="Filter plugins or commands" style="max-width:260px">
+        </div>
+        <h3 class="category">Plugins</h3>
+        <div id="plugins" class="plugin-list"><div class="loading">Loading plugins...</div></div>
+        <h3 class="category">Commands</h3>
+        <div id="commands"><div class="loading">Loading commands...</div></div>
+      </section>
+
+      <section class="card">
+        <div class="toolbar">
+          <div>
+            <h2 style="margin-bottom:4px">Group controls</h2>
+            <div class="hint">Choose a group, then configure it. The bot must be a group admin to remove messages; group admins are exempt. Turning on a group filter also enables the global filter. Quote phrases such as "get lost".</div>
+          </div>
+          <div class="button-row">
+            <input id="group-filter" class="panel-input" type="search" placeholder="Search groups">
+            <button class="button" id="refresh-groups" type="button">Refresh groups</button>
+          </div>
+        </div>
+        <label class="field-wide">Choose WhatsApp group
+          <select id="group-selector"><option value="">Connect WhatsApp to load groups</option></select>
+        </label>
+        <div id="groups" class="group-list"><div class="loading">Loading WhatsApp groups...</div></div>
+      </section>
+
+      <section class="card">
+        <div class="toolbar">
+          <div>
+            <h2 style="margin-bottom:4px">Auto-reply rules</h2>
+            <div class="hint">Manage the same replies as <code>-r</code>. Triggers match the full message, without case sensitivity.</div>
+          </div>
+        </div>
+        <form id="reply-form" class="settings-grid">
+          <label>Trigger<input name="trigger" maxlength="80" placeholder="hi" required></label>
+          <label>Reply<input name="response" maxlength="2000" placeholder="Hello! How can I help?" required></label>
+          <div class="field-wide"><button class="button primary" type="submit">Add or update reply</button></div>
+        </form>
+        <h3 class="category">Saved replies</h3>
+        <div id="replies" class="reply-list"><div class="loading">Loading saved replies...</div></div>
+      </section>
+
+      <section class="card">
+        <h2>Bot user blocklist</h2>
+        <p class="hint">Blocked numbers cannot run bot commands or receive automatic bot replies. Removing a number restores access.</p>
+        <form id="blocklist-form" class="settings-grid">
+          <label>Phone number with country code<input name="number" inputmode="numeric" maxlength="20" placeholder="+94771234567" required></label>
+          <div class="field-wide"><button class="button primary" type="submit">Block number</button></div>
+        </form>
+        <div id="blocked-users" class="reply-list"><div class="loading">Loading blocklist...</div></div>
+      </section>
+
+      <section class="card">
+        <h2>Custom AI provider</h2>
+        <p class="hint">Configure an OpenAI-compatible HTTPS chat endpoint. API keys are encrypted before being saved; the panel never returns the saved key.</p>
+        <form id="custom-ai-form" class="settings-grid">
+          <label class="field-wide">Chat-completions endpoint<input name="endpoint" type="url" maxlength="500" placeholder="https://api.example.com/v1/chat/completions" required></label>
+          <label>Model ID<input name="model" maxlength="120" placeholder="provider/model-name" required></label>
+          <label>API key<input name="apiKey" type="password" maxlength="4096" autocomplete="new-password" placeholder="Leave empty to keep the saved key"></label>
+          <label class="field-wide">System prompt<textarea name="systemPrompt" maxlength="3000" placeholder="You are a helpful assistant."></textarea></label>
+          <div class="field-wide button-row">
+            <button class="button primary" type="submit">Save custom AI</button>
+            <button class="button" type="button" id="clear-custom-ai-key">Remove saved API key</button>
+            <span class="hint" id="custom-ai-key-status">Checking saved key...</span>
+          </div>
+        </form>
+      </section>
+    </div>
+  </main>
+  <div id="notice" class="notice" role="status"></div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    // ——— Live background ———
+    (function initLiveBackground() {
+      const canvas = document.getElementById('bg-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      let width, height;
+      let particles = [];
+      const PARTICLE_COUNT = 55;
+      const LINK_DISTANCE = 150;
+      const COLORS = ['#00d4ff', '#7868ff', '#25d366', '#ff5e78', '#ffcf65', '#aaa'];
+
+      function resize() {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+      }
+      window.addEventListener('resize', resize);
+      resize();
+
+      function createParticle() {
+        return {
+          x: Math.random() * width,
+          y: Math.random() * height,
+          vx: (Math.random() - 0.5) * 0.45,
+          vy: (Math.random() - 0.5) * 0.45,
+          r: Math.random() * 1.8 + 1.2,
+          color: COLORS[Math.floor(Math.random() * COLORS.length)]
+        };
+      }
+      for (let i = 0; i < PARTICLE_COUNT; i++) particles.push(createParticle());
+
+      function draw() {
+        ctx.clearRect(0, 0, width, height);
+        for (let i = 0; i < particles.length; i++) {
+          const p1 = particles[i];
+          for (let j = i + 1; j < particles.length; j++) {
+            const p2 = particles[j];
+            const dx = p1.x - p2.x, dy = p1.y - p2.y;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            if (dist < LINK_DISTANCE) {
+              const alpha = 1 - dist / LINK_DISTANCE;
+              ctx.beginPath();
+              ctx.moveTo(p1.x, p1.y);
+              ctx.lineTo(p2.x, p2.y);
+              ctx.strokeStyle = p1.color;
+              ctx.globalAlpha = alpha * 0.22;
+              ctx.lineWidth = 0.8;
+              ctx.stroke();
+            }
+          }
+        }
+        ctx.globalAlpha = 1;
+        for (const p of particles) {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fillStyle = p.color;
+          ctx.globalAlpha = 0.65;
+          ctx.fill();
+          ctx.shadowBlur = 8;
+          ctx.shadowColor = p.color;
+        }
+        ctx.shadowBlur = 0;
+        ctx.globalAlpha = 1;
+      }
+
+      function update() {
+        for (const p of particles) {
+          p.x += p.vx;
+          p.y += p.vy;
+          if (p.x < -20) p.x = width + 20;
+          if (p.x > width + 20) p.x = -20;
+          if (p.y < -20) p.y = height + 20;
+          if (p.y > height + 20) p.y = -20;
+        }
+      }
+
+      function loop() {
+        update();
+        draw();
+        requestAnimationFrame(loop);
+      }
+      loop();
+    })();
+
+    const notice = document.getElementById('notice');
+    let settings = null;
+    let groups = [];
+    let blockedUsers = [];
+    let noticeTimer;
+
+    function notify(message, failed = false) {
+      notice.textContent = message;
+      notice.classList.toggle('error', failed);
+      notice.classList.add('show');
+      clearTimeout(noticeTimer);
+      noticeTimer = setTimeout(() => notice.classList.remove('show'), 2800);
+    }
+
+    async function api(url, options = {}) {
+      const response = await fetch(url, {
+        ...options,
+        headers: { 'Content-Type': 'application/json', ...(options.headers || {}) }
+      });
+      const data = await response.json();
+      if (response.status === 401) {
+        window.location.href = '/';
+        throw new Error('Your panel session expired.');
+      }
+      if (!response.ok) throw new Error(data.error || 'Request failed.');
+      return data;
+    }
+
+    async function save(patch) {
+      settings = await api('/api/settings', {
+        method: 'PUT',
+        body: JSON.stringify(patch)
+      });
+      render();
+      notify('Settings saved.');
+    }
+
+    async function loadCustomAi() {
+      const data = await api('/api/custom-ai');
+      const form = document.getElementById('custom-ai-form');
+      form.elements.endpoint.value = data.endpoint || '';
+      form.elements.model.value = data.model || '';
+      form.elements.systemPrompt.value = data.systemPrompt || '';
+      document.getElementById('custom-ai-key-status').textContent =
+        data.hasKey ? 'An encrypted API key is saved.' : 'No API key saved.';
+    }
+
+    async function groupApi(groupId, body) {
+      return api(`/api/groups/${encodeURIComponent(groupId)}`, {
+        method: 'PUT',
+        body: JSON.stringify(body)
+      });
+    }
+
+    function fillForm() {
+      const form = document.getElementById('config-form');
+      for (const [key, value] of Object.entries(settings.config)) {
+        if (form.elements[key]) form.elements[key].value = value || '';
+      }
+      updateMenuImagePreview(settings.config.menuImage);
+    }
+
+    // ——— Updated to handle clickable circular avatar ———
+    function updateMenuImagePreview(source) {
+      const preview = document.getElementById('menu-image-preview');
+      const placeholder = document.getElementById('avatar-placeholder');
+      if (source) {
+        preview.src = source;
+        preview.style.display = 'block';
+        placeholder.style.display = 'none';
+      } else {
+        preview.style.display = 'none';
+        preview.removeAttribute('src');
+        placeholder.style.display = 'flex';
+      }
+      preview.onerror = () => {
+        preview.style.display = 'none';
+        placeholder.style.display = 'flex';
+      };
+    }
+
+    function makeToggle(title, detail, checked, onChange) {
+      const label = document.createElement('label');
+      label.className = 'toggle-card';
+      const text = document.createElement('span');
+      const strong = document.createElement('strong');
+      strong.textContent = title;
+      const small = document.createElement('small');
+      small.textContent = detail;
+      text.append(strong, small);
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.className = 'switch';
+      input.checked = checked;
+      input.addEventListener('change', () => onChange(input.checked));
+      label.append(text, input);
+      return label;
+    }
+
+    function render() {
+      fillForm();
+      const featureNames = {
+        autoRead: ['Auto-read', 'Mark incoming messages as read.'],
+        chatbot: ['Auto-reply chatbot', 'Reply using triggers configured with -r.'],
+        groupFilter: ['Group word filter', 'Remove configured offensive words in groups.'],
+        securityCheck: ['Security check', 'Show security status with -securitycheck; disabled by default.'],
+        randomReactions: ['Random reactions', 'React with a random emoji to incoming messages; disabled by default.']
+      };
+      const features = document.getElementById('features');
+      features.replaceChildren();
+      for (const [key, [title, detail]] of Object.entries(featureNames)) {
+        features.append(makeToggle(title, detail, settings.features[key], enabled =>
+          save({ features: { [key]: enabled } }).catch(error => notify(error.message, true))
+        ));
+      }
+
+      const plugins = document.getElementById('plugins');
+      plugins.replaceChildren();
+      for (const plugin of settings.plugins) {
+        plugins.append(makeToggle(plugin.name, 'Plugin module', plugin.enabled, enabled =>
+          save({ plugins: { [plugin.name]: enabled } }).catch(error => notify(error.message, true))
+        ));
+      }
+      renderCommands();
+      renderReplies();
+      document.getElementById('connection').classList.toggle('connected', settings.connection === 'connected');
+      const statusText = document.querySelector('#connection span:last-child');
+      statusText.textContent = settings.connection === 'connected' ? 'WhatsApp connected' :
+        `WhatsApp ${settings.connection}`;
+    }
+
+    function renderReplies() {
+      const target = document.getElementById('replies');
+      target.replaceChildren();
+      const entries = Object.entries(settings.chatbotReplies || {});
+      if (!entries.length) {
+        target.textContent = 'No saved auto-reply rules.';
+        return;
+      }
+      for (const [trigger, response] of entries) {
+        const row = document.createElement('div');
+        row.className = 'reply-row';
+        const triggerInput = document.createElement('input');
+        triggerInput.value = trigger;
+        triggerInput.maxLength = 80;
+        triggerInput.setAttribute('aria-label', `Trigger ${trigger}`);
+        const responseInput = document.createElement('textarea');
+        responseInput.value = response;
+        responseInput.maxLength = 2000;
+        responseInput.setAttribute('aria-label', `Reply for ${trigger}`);
+        const actions = document.createElement('div');
+        actions.className = 'button-row';
+        const update = document.createElement('button');
+        update.className = 'button';
+        update.type = 'button';
+        update.textContent = 'Save';
+        update.addEventListener('click', async () => {
+          try {
+            const nextTrigger = triggerInput.value.trim().toLowerCase();
+            if (!nextTrigger || nextTrigger.length > 80 || !responseInput.value.trim()) {
+              return notify('Enter a trigger (up to 80 characters) and a reply.', true);
+            }
+            if (nextTrigger !== trigger) {
+              await api('/api/chatbot/replies', {
+                method: 'PUT',
+                body: JSON.stringify({ trigger, remove: true })
+              });
+            }
+            const result = await api('/api/chatbot/replies', {
+              method: 'PUT',
+              body: JSON.stringify({ trigger: nextTrigger, response: responseInput.value })
+            });
+            settings.chatbotReplies = result.replies;
+            renderReplies();
+            notify('Auto-reply saved.');
+          } catch (error) { notify(error.message, true); }
+        });
+        const remove = document.createElement('button');
+        remove.className = 'button';
+        remove.type = 'button';
+        remove.textContent = 'Delete';
+        remove.addEventListener('click', async () => {
+          try {
+            const result = await api('/api/chatbot/replies', {
+              method: 'PUT',
+              body: JSON.stringify({ trigger, remove: true })
+            });
+            settings.chatbotReplies = result.replies;
+            renderReplies();
+            notify('Auto-reply deleted.');
+          } catch (error) { notify(error.message, true); }
+        });
+        actions.append(update, remove);
+        row.append(triggerInput, responseInput, actions);
+        target.append(row);
+      }
+    }
+
+    function renderBlockedUsers() {
+      const target = document.getElementById('blocked-users');
+      target.replaceChildren();
+      if (!blockedUsers.length) {
+        target.textContent = 'No blocked numbers.';
+        return;
+      }
+      for (const number of blockedUsers) {
+        const row = document.createElement('div');
+        row.className = 'reply-row';
+        const label = document.createElement('strong');
+        label.textContent = `+${number}`;
+        const detail = document.createElement('span');
+        detail.className = 'hint';
+        detail.textContent = 'This number cannot use the bot.';
+        const remove = document.createElement('button');
+        remove.className = 'button';
+        remove.type = 'button';
+        remove.textContent = 'Unblock';
+        remove.addEventListener('click', async () => {
+          try {
+            const result = await api(`/api/blocked-users/${encodeURIComponent(number)}`, { method: 'DELETE' });
+            blockedUsers = result.users;
+            renderBlockedUsers();
+            notify(`+${number} can use the bot again.`);
+          } catch (error) { notify(error.message, true); }
+        });
+        row.append(label, detail, remove);
+        target.append(row);
+      }
+    }
+
+    function renderGroups() {
+      const target = document.getElementById('groups');
+      target.replaceChildren();
+      const selectedId = document.getElementById('group-selector').value;
+      const group = groups.find(item => item.id === selectedId);
+      if (!group) {
+        target.textContent = groups.length ? 'Select a group above to edit its settings.' : 'No WhatsApp groups were found.';
+        return;
+      }
+        const card = document.createElement('article');
+        card.className = 'group-card';
+        const heading = document.createElement('div');
+        heading.className = 'group-heading';
+        const title = document.createElement('div');
+        const name = document.createElement('div');
+        name.className = 'group-title';
+        name.textContent = group.subject;
+        const id = document.createElement('div');
+        id.className = 'hint';
+        id.textContent = `${group.participants} members · ${group.id}`;
+        title.append(name, id);
+        heading.append(title);
+        const controls = document.createElement('div');
+        controls.className = 'group-controls';
+        controls.append(
+          makeToggle('Bot active in this group', 'When off, commands and all automated replies are ignored.', group.enabled,
+            async enabled => {
+              try { Object.assign(group, await groupApi(group.id, { enabled })); notify('Group setting saved.'); }
+              catch (error) { renderGroups(); notify(error.message, true); }
+            }),
+          makeToggle('Block configured words', 'Delete matching non-admin messages and send the warning below.', group.filterEnabled,
+            async filterEnabled => {
+              try { Object.assign(group, await groupApi(group.id, { filterEnabled })); notify('Group setting saved.'); }
+              catch (error) { renderGroups(); notify(error.message, true); }
+            }),
+          makeToggle('Block links', 'Remove messages containing a URL; group admins are exempt.', group.blockLinks,
+            async blockLinks => {
+              try { Object.assign(group, await groupApi(group.id, { blockLinks })); notify('Group setting saved.'); }
+              catch (error) { renderGroups(); notify(error.message, true); }
+            }),
+          makeToggle('Anti-spam', 'Delete the 6th identical message in 10 seconds with a warning; remove the sender after more than 20 identical messages in 20 seconds. The bot must be a group admin.', group.antiSpam,
+            async antiSpam => {
+              try { Object.assign(group, await groupApi(group.id, { antiSpam })); notify('Group setting saved.'); }
+              catch (error) { renderGroups(); notify(error.message, true); }
+            }),
+          makeToggle('Anti-mass-tag', 'Remove messages that tag 5 or more people; group admins are exempt.', group.antiTag,
+            async antiTag => {
+              try { Object.assign(group, await groupApi(group.id, { antiTag })); notify('Group setting saved.'); }
+              catch (error) { renderGroups(); notify(error.message, true); }
+            }),
+          makeToggle('Welcome messages', 'Send a message when members join.', group.welcomeEnabled,
+            async welcomeEnabled => {
+              try { Object.assign(group, await groupApi(group.id, { welcomeEnabled })); notify('Group setting saved.'); }
+              catch (error) { renderGroups(); notify(error.message, true); }
+            }),
+          makeToggle('Goodbye messages', 'Send a message when members leave or are removed.', group.goodbyeEnabled,
+            async goodbyeEnabled => {
+              try { Object.assign(group, await groupApi(group.id, { goodbyeEnabled })); notify('Group setting saved.'); }
+              catch (error) { renderGroups(); notify(error.message, true); }
+            })
+        );
+        const wordLabel = document.createElement('label');
+        wordLabel.textContent = 'Blocked words (one word per line, up to 1,000; quote phrases like "get lost")';
+        const wordInput = document.createElement('textarea');
+        wordInput.value = (group.blockedWords || []).join('\n');
+        wordLabel.append(wordInput);
+        const warningFields = [];
+        const warningLabels = [];
+        for (const [key, title, placeholder] of [
+          ['wordWarning', 'Blocked-word warning', 'Respect the group rules, {{user}}. Your message was removed.'],
+          ['linkWarning', 'Blocked-link warning', 'Links are not allowed, {{user}}. Your message was removed.'],
+          ['welcomeMessage', 'Welcome message', '👋 Welcome, {{user}}!'],
+          ['goodbyeMessage', 'Goodbye message', '👋 Goodbye, {{user}}!']
+        ]) {
+          const warningLabel = document.createElement('label');
+          warningLabel.textContent = title;
+          const warningInput = document.createElement('textarea');
+          warningInput.maxLength = 500;
+          warningInput.placeholder = placeholder;
+          warningInput.value = group[key] || '';
+          warningLabel.append(warningInput);
+          warningFields.push(warningInput);
+          warningLabels.push(warningLabel);
+        }
+        const mediaFields = [];
+        for (const [kind, title] of [['welcome', 'Welcome'], ['goodbye', 'Goodbye']]) {
+          const field = document.createElement('div');
+          field.className = 'group-actions';
+          const label = document.createElement('label');
+          label.textContent = `${title} image or MP4 video (up to 4 MB)`;
+          const input = document.createElement('input');
+          input.type = 'file';
+          input.accept = 'image/png,image/jpeg,image/webp,video/mp4';
+          label.append(input);
+          const current = group[`${kind}Media`];
+          const status = document.createElement('span');
+          status.className = 'hint';
+          status.textContent = current ? `Saved ${current.type} media` : 'No media saved';
+          const remove = document.createElement('button');
+          remove.className = 'button';
+          remove.type = 'button';
+          remove.textContent = `Remove ${kind} media`;
+          remove.disabled = !current;
+          remove.addEventListener('click', async () => {
+            try {
+              const updated = await groupApi(group.id, { [`remove${kind[0].toUpperCase()}${kind.slice(1)}Media`]: true });
+              Object.assign(group, updated);
+              renderGroups();
+              notify(`${title} media removed.`);
+            } catch (error) { notify(error.message, true); }
+          });
+          input.addEventListener('change', async () => {
+            const file = input.files[0];
+            if (!file) return;
+            if (file.size > 4 * 1024 * 1024) {
+              input.value = '';
+              return notify('Choose media that is 4 MB or smaller.', true);
+            }
+            try {
+              const data = await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = () => reject(new Error('Could not read the selected media.'));
+                reader.readAsDataURL(file);
+              });
+              const updated = await groupApi(group.id, { [`${kind}MediaData`]: data });
+              Object.assign(group, updated);
+              renderGroups();
+              notify(`${title} media saved.`);
+            } catch (error) { notify(error.message, true); }
+          });
+          field.append(label, status, remove);
+          mediaFields.push(field);
+        }
+        const actions = document.createElement('div');
+        actions.className = 'group-actions';
+        const hint = document.createElement('span');
+        hint.className = 'hint';
+        hint.textContent = `${group.blockedWords?.length || 0}/1,000 words or phrases. Separate entries with spaces, commas, or new lines; quote phrases. Leave warning empty for the default.`;
+        const saveButton = document.createElement('button');
+        saveButton.className = 'button primary';
+        saveButton.type = 'button';
+        saveButton.textContent = 'Save moderation rules';
+        saveButton.addEventListener('click', async () => {
+          try {
+            const parsedWords = wordInput.value.match(/"[^"]+"|'[^']+'|[^\s,;]+/g) || [];
+            if (parsedWords.length > 1000) {
+              return notify('You can add up to 1,000 words or quoted phrases per group.', true);
+            }
+            const updated = await groupApi(group.id, {
+              blockedWords: parsedWords,
+              wordWarning: warningFields[0].value,
+              linkWarning: warningFields[1].value,
+              welcomeMessage: warningFields[2].value,
+              goodbyeMessage: warningFields[3].value
+            });
+            Object.assign(group, updated);
+            notify('Moderation rules saved.');
+          } catch (error) { notify(error.message, true); }
+        });
+        actions.append(hint, saveButton);
+        card.append(heading, controls, wordLabel, ...warningLabels, ...mediaFields, actions);
+        target.append(card);
+    }
+
+    function renderGroupSelector() {
+      const selector = document.getElementById('group-selector');
+      const term = document.getElementById('group-filter').value.trim().toLowerCase();
+      const previous = selector.value;
+      const filtered = groups.filter(group => `${group.subject} ${group.id}`.toLowerCase().includes(term));
+      selector.replaceChildren();
+      const placeholder = document.createElement('option');
+      placeholder.value = '';
+      placeholder.textContent = filtered.length ? 'Select a group...' :
+        (groups.length ? 'No matching groups' : 'No groups loaded');
+      selector.append(placeholder);
+      for (const group of filtered) {
+        const option = document.createElement('option');
+        option.value = group.id;
+        option.textContent = `${group.subject} (${group.participants})`;
+        selector.append(option);
+      }
+      if (filtered.some(group => group.id === previous)) selector.value = previous;
+      else if (filtered.length === 1) selector.value = filtered[0].id;
+      renderGroups();
+    }
+
+    async function loadGroups() {
+      const target = document.getElementById('groups');
+      target.textContent = 'Loading WhatsApp groups...';
+      try {
+        const response = await api('/api/groups');
+        groups = response;
+        renderGroupSelector();
+      } catch (error) {
+        target.textContent = error.message;
+      }
+    }
+
+    function renderCommands() {
+      const target = document.getElementById('commands');
+      target.replaceChildren();
+      const searchTerm = document.getElementById('filter').value.trim().toLowerCase();
+      const categories = new Map();
+      for (const command of settings.commands) {
+        const plugin = settings.plugins.find(item => item.name === command.plugin);
+        const haystack = `${command.name} ${command.aliases.join(' ')} ${command.description} ${command.plugin}`.toLowerCase();
+        if (searchTerm && !haystack.includes(searchTerm)) continue;
+        const category = command.category || 'other';
+        if (!categories.has(category)) categories.set(category, []);
+        categories.get(category).push({ ...command, pluginEnabled: plugin?.enabled !== false });
+      }
+      if (!categories.size) {
+        target.textContent = 'No commands match this search.';
+        return;
+      }
+      for (const [category, commands] of categories) {
+        const heading = document.createElement('h3');
+        heading.className = 'category';
+        heading.textContent = category;
+        target.append(heading);
+        const list = document.createElement('div');
+        list.className = 'commands';
+        for (const command of commands) {
+          const description = `${command.plugin || 'core'}${command.aliases.length ? ` · aliases: ${command.aliases.join(', ')}` : ''}${command.ownerOnly ? ' · owner only' : ''}${command.pluginEnabled ? '' : ' · plugin disabled'}`;
+          list.append(makeToggle(`${settings.config.prefix}${command.name}`, description, command.enabled && command.pluginEnabled,
+            enabled => save({ commands: { [command.name]: enabled } }).catch(error => notify(error.message, true))
+          ));
+        }
+        target.append(list);
+      }
+    }
+
+    document.getElementById('config-form').addEventListener('submit', event => {
+      event.preventDefault();
+      const formData = new FormData(event.currentTarget);
+      const config = Object.fromEntries(formData.entries());
+      save({ config }).catch(error => notify(error.message, true));
+    });
+
+    document.querySelector('[name="menuImage"]').addEventListener('input', event =>
+      updateMenuImagePreview(event.currentTarget.value)
+    );
+
+    // ——— Avatar file input handler ———
+    document.getElementById('menu-image-file').addEventListener('change', async event => {
+      const fileInput = event.currentTarget;
+      const file = fileInput.files?.[0];
+      if (!file) return;
+      if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 4 * 1024 * 1024) {
+        notify('Choose a PNG, JPEG, or WebP image smaller than 4 MB.', true);
+        fileInput.value = '';
+        return;
+      }
+
+      const previewUrl = URL.createObjectURL(file);
+      updateMenuImagePreview(previewUrl);
+      try {
+        const imageData = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(new Error('Could not read the selected image.'));
+          reader.readAsDataURL(file);
+        });
+        settings = await api('/api/menu-image', {
+          method: 'POST',
+          body: JSON.stringify({ imageData })
+        });
+        render();
+        notify('Menu image uploaded and saved.');
+      } catch (error) {
+        notify(error.message, true);
+        updateMenuImagePreview(settings?.config.menuImage);
+      } finally {
+        URL.revokeObjectURL(previewUrl);
+        fileInput.value = '';
+      }
+    });
+
+    // ——— Remove menu image ———
+    document.getElementById('clear-menu-image').addEventListener('click', async () => {
+      try {
+        settings = await api('/api/menu-image', {
+          method: 'POST',
+          body: JSON.stringify({ imageData: '' })
+        });
+        render();
+        notify('Menu image removed.');
+      } catch (error) {
+        notify(error.message, true);
+      }
+    });
+
+    document.getElementById('filter').addEventListener('input', renderCommands);
+    document.getElementById('group-filter').addEventListener('input', renderGroupSelector);
+    document.getElementById('group-selector').addEventListener('change', renderGroups);
+    document.getElementById('refresh-groups').addEventListener('click', loadGroups);
+    document.getElementById('reply-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const values = Object.fromEntries(new FormData(form).entries());
+      try {
+        const result = await api('/api/chatbot/replies', {
+          method: 'PUT',
+          body: JSON.stringify(values)
+        });
+        settings.chatbotReplies = result.replies;
+        renderReplies();
+        form.reset();
+        notify('Auto-reply saved.');
+      } catch (error) { notify(error.message, true); }
+    });
+
+    document.getElementById('blocklist-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const number = new FormData(form).get('number');
+      try {
+        const result = await api('/api/blocked-users', {
+          method: 'POST',
+          body: JSON.stringify({ number })
+        });
+        blockedUsers = result.users;
+        renderBlockedUsers();
+        form.reset();
+        notify('Number added to the bot blocklist.');
+      } catch (error) { notify(error.message, true); }
+    });
+
+    document.getElementById('custom-ai-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const values = Object.fromEntries(new FormData(form).entries());
+      try {
+        const data = await api('/api/custom-ai', {
+          method: 'PUT',
+          body: JSON.stringify(values)
+        });
+        form.elements.apiKey.value = '';
+        document.getElementById('custom-ai-key-status').textContent =
+          data.hasKey ? 'An encrypted API key is saved.' : 'No API key saved.';
+        notify('Custom AI settings saved.');
+      } catch (error) { notify(error.message, true); }
+    });
+
+    document.getElementById('clear-custom-ai-key').addEventListener('click', async () => {
+      const form = document.getElementById('custom-ai-form');
+      const values = Object.fromEntries(new FormData(form).entries());
+      try {
+        const data = await api('/api/custom-ai', {
+          method: 'PUT',
+          body: JSON.stringify({ ...values, apiKey: '', clearKey: true })
+        });
+        document.getElementById('custom-ai-key-status').textContent =
+          data.hasKey ? 'An encrypted API key is saved.' : 'No API key saved.';
+        notify('Saved custom AI key removed.');
+      } catch (error) { notify(error.message, true); }
+    });
+    document.getElementById('logout').addEventListener('click', async () => {
+      try {
+        await api('/api/logout', { method: 'POST' });
+        window.location.href = '/';
+      } catch (error) {
+        notify(error.message, true);
+      }
+    });
+
+    for (const button of document.querySelectorAll('.theme')) {
+      button.addEventListener('click', () => {
+        document.documentElement.style.setProperty('--accent', button.dataset.color);
+        localStorage.setItem('nexo-control-accent', button.dataset.color);
+      });
+    }
+    const accent = localStorage.getItem('nexo-control-accent');
+    if (accent) document.documentElement.style.setProperty('--accent', accent);
+
+    // ——— Enhanced color‑changing click ripple ———
+    document.addEventListener('pointerdown', event => {
+      const ripple = document.createElement('span');
+      ripple.className = 'click-ripple';
+      const colors = ['#00d4ff', '#25d366', '#ff5e78', '#7868ff', '#ffcf65', '#aaa'];
+      const randomColor = colors[Math.floor(Math.random() * colors.length)];
+      ripple.style.border = `3px solid ${randomColor}`;
+      ripple.style.boxShadow = `0 0 22px ${randomColor}`;
+      ripple.style.background = `radial-gradient(circle, ${randomColor}33 0%, transparent 70%)`;
+      ripple.style.left = `${event.clientX}px`;
+      ripple.style.top = `${event.clientY}px`;
+      document.body.append(ripple);
+      ripple.addEventListener('animationend', () => ripple.remove(), { once: true });
+    });
+
+    const socket = io();
+    socket.on('status', data => {
+      const connected = data.status === 'connected';
+      const element = document.getElementById('connection');
+      element.classList.toggle('connected', connected);
+      element.classList.toggle('qr', data.status === 'qr');
+      element.querySelector('span:last-child').textContent = connected ? 'WhatsApp connected' : `WhatsApp ${data.status}`;
+      if (settings) settings.connection = data.status;
+      if (connected) loadGroups();
+    });
+
+    api('/api/settings').then(data => {
+      settings = data;
+      render();
+      loadGroups();
+    }).catch(error => notify(error.message, true));
+
+    api('/api/blocked-users').then(data => {
+      blockedUsers = data.users;
+      renderBlockedUsers();
+    }).catch(error => {
+      document.getElementById('blocked-users').textContent = error.message;
+    });
+    loadCustomAi().catch(error => notify(error.message, true));
+  </script>
+</body>
+</html>
