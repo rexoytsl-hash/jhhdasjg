@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: nexo-md
+    runtime: node
+    plan: starter
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health
+    disk:
+      name: nexo-md-data
+      mountPath: /opt/render/project/src/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: 20.19.0
+      - key: NODE_ENV
+        value: production
+      - key: BOT_DATA_DIR
+        value: /opt/render/project/src/data
+      - key: WHATSAPP_SESSION_DIR
+        value: /opt/render/project/src/data/auth_info_baileys
+      - key: MENU_UPLOADS_DIR
+        value: /opt/render/project/src/data/uploads
+      - key: OWNER_NUMBER
+        sync: false
+      - key: PANEL_USERNAME
+        sync: false
+      - key: PANEL_PASSWORD
+        sync: false

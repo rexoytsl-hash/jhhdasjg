@@ -1,0 +1,25 @@
+node meme-fetcher.js
+node server.js
+
+Panel:
+- Open http://localhost:3000 and use the PANEL_USERNAME and PANEL_PASSWORD in the local .env file.
+- Keep .env private; it is excluded by .gitignore.
+- After WhatsApp connects, the page opens /control.php. Bot settings and plugin/command switches are saved in data/settings.json.
+- Commands are public by default; owner-only administration commands remain restricted.
+- Upload a PNG, JPEG, or WebP menu image (up to 4 MB) from Bot profile in the control panel.
+- Group controls list all groups joined by the linked account. Disable a group to ignore commands and automated replies there; configure blocked words, URLs, warnings, and welcome/goodbye messages with an optional image or MP4 video (up to 4 MB). `-antispam on/off` deletes and warns on the 6th identical message in 10 seconds, then removes the sender after more than 20 repeats in 20 seconds. Automatic moderation requires the bot to be a group admin, and group admins are exempt.
+- Manage exact-match auto-replies from the panel or with `-r <trigger> | <reply>`; remove one with `-r delete <trigger>`.
+- Use `-breport <details>` (optionally with/replying to an image or media) to report a bot bug to the developer. Use `-feedback <message>` to send feedback to the developer. Reply to a group message with `-gf <reason>` to privately report it to reachable group admins.
+- WhatsApp reconnects use bounded exponential backoff for temporary disconnects such as 408/500. A 500 bad-session close retains the saved credentials for two retries and clears them only after three consecutive failures; a genuinely invalid session then needs a new QR link.
+- The menu includes the official WhatsApp channel: https://whatsapp.com/channel/0029Vb8j0ovFy72CKqHmLv15
+
+Optional AI:
+- NVIDIA_API_KEY in .env enables -ai / -gpt. The model picker is limited to the configured Nemotron, Gemma, and Mistral model list; AI requests have bounded retries and a 90-second timeout. Restart the server after changing .env.
+
+Media and status commands:
+- Reply to a WhatsApp status with -save to save its media as a normal message in the configured owner's chat (including WhatsApp Web).
+- Use `-welcome set <message>` or `-goodbye set <message>` in a group; reply to an image/video when setting the message to include that media. Use `-welcome clear-media` or `-goodbye clear-media` to remove it.
+- Use `-brth YYYY-MM-DD HH:MM | Name` to schedule an annual birthday reminder to the configured owner at that Sri Lanka time. `-autoread on/off`, `-react on/off`, and `-securitycheck on/off` control their respective features; security check is off by default.
+- Reply to a video with -stvid to create an animated WebP sticker (clips videos to 10 seconds).
+- Owner-only: -dp <phone number> or mention a contact to send their available profile picture to the owner.
+- Deleted-message recovery and copying view-once media are disabled to respect message privacy.
